@@ -2,6 +2,4 @@
 
 namespace Pomocnik\Eet\Exceptions;
 
-class CertificateException extends EetException
-{
-}
+class CertificateException extends EetException {}

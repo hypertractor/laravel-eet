@@ -14,7 +14,7 @@ class XmlBuilderTest extends TestCase
     {
         parent::setUp();
 
-        $this->builder = new XmlBuilder();
+        $this->builder = new XmlBuilder;
     }
 
     public function test_build_trzba_xml_contains_required_elements(): void
@@ -73,7 +73,7 @@ class XmlBuilderTest extends TestCase
 
         $xml = $this->builder->buildTrzbaXml($request);
 
-        $doc = new \DOMDocument();
+        $doc = new \DOMDocument;
         $this->assertTrue($doc->loadXML($xml));
     }
 

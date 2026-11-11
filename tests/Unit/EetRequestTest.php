@@ -222,6 +222,8 @@ class EetRequestTest extends TestCase
         $this->assertSame(0, $request->rezim);
         $this->assertTrue($request->prvniZaslani);
         $this->assertFalse($request->overeni);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+\-]\d\d:\d\d)$/', $request->datTrzby);
+        $request->validate();
     }
 
     public function test_from_receipt_overrides_defaults(): void

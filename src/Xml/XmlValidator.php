@@ -21,7 +21,7 @@ class XmlValidator
             return true;
         }
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
 
         if (! $doc->loadXML($xml)) {
             throw new XmlValidationException('Invalid XML: cannot parse document');
@@ -44,7 +44,7 @@ class XmlValidator
             return true;
         }
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
 
         if (! $doc->loadXML($xml)) {
             throw new XmlValidationException('Invalid response XML: cannot parse document');

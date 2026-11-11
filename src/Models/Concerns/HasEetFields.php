@@ -1,28 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Models\Concerns;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
- * Trait pridavajici EET pole do Receipt modelu.
- *
+ * @property string|null $pok_code
  * @property string|null $fik_code
  * @property string|null $bkp_code
  * @property string|null $pkp_code
  * @property string $eet_status
- * @property \Illuminate\Support\Carbon|null $eet_submitted_at
+ * @property Carbon|null $eet_submitted_at
  * @property bool $eet_first_send
  * @property bool $eet_test_mode
  * @property string|null $eet_uuid
  */
 trait HasEetFields
 {
+    public function initializeHasEetFields(): void
+    {
+        $this->mergeFillable([
+            'pok_code',
+            'fik_code',
+            'bkp_code',
+            'pkp_code',
+            'eet_status',
+            'eet_submitted_at',
+            'eet_first_send',
+            'eet_test_mode',
+            'eet_uuid',
+        ]);
+
+        $this->mergeCasts([
+            'eet_submitted_at' => 'datetime',
+            'eet_first_send' => 'boolean',
+            'eet_test_mode' => 'boolean',
+        ]);
+    }
+
     public static function bootHasEetFields(): void
     {
-        // Zakladni hodnoty pri vytvoreni
         static::creating(function (Model $model) {
             if ($model->eet_status === null) {
                 $model->eet_status = 'pending';
@@ -36,9 +58,17 @@ trait HasEetFields
                 $model->eet_test_mode = (bool) config('eet.test_mode', true);
             }
         });
-    }
 
-    // ─── Accessory ──────────────────────────────────────────────────
+        static::saving(function (Model $model) {
+            if ($model->isDirty('pok_code') && ! $model->isDirty('fik_code')) {
+                $model->fik_code = $model->pok_code;
+            }
+
+            if ($model->isDirty('fik_code') && ! $model->isDirty('pok_code')) {
+                $model->pok_code = $model->fik_code;
+            }
+        });
+    }
 
     protected function isEetRegistered(): Attribute
     {
@@ -60,8 +90,6 @@ trait HasEetFields
             get: fn () => $this->eet_status === 'failed',
         );
     }
-
-    // ─── Scopes ────────────────────────────────────────────────────
 
     public function scopeEetPending(Builder $query): Builder
     {

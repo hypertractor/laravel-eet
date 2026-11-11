@@ -1,11 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Crypto;
 
+use Pomocnik\Eet\Certificates\CertificateManager;
 use Pomocnik\Eet\DTOs\EetRequest;
 use Pomocnik\Eet\Exceptions\EetException;
-use Pomocnik\Eet\Certificates\CertificateManager;
 
+/**
+ * @deprecated EET 2.0 v4.1 PKP neeviduje (§ 12 ZoET: potvrzuje se POK).
+ * Trida ponechana pouze pro zpetnou kompatibilitu lokalniho auditu;
+ * hodnota se neodesila FS a FS ji neoveruje. Bude odstranena v major verzi.
+ */
 class PkpGenerator
 {
     /**

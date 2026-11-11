@@ -9,11 +9,15 @@
 
 require_once __DIR__.'/vendor/autoload.php';
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use Pomocnik\Eet\Certificates\CertificateManager;
 use Pomocnik\Eet\Crypto\BkpGenerator;
 use Pomocnik\Eet\Crypto\PkpGenerator;
 use Pomocnik\Eet\Crypto\XmlSigner;
 use Pomocnik\Eet\DTOs\EetRequest;
+use Pomocnik\Eet\Soap\SoapResponse;
 use Pomocnik\Eet\Xml\XmlBuilder;
 
 echo "=== EET 2.0 Playground Test (standalone) ===\n\n";
@@ -44,7 +48,7 @@ $request = new EetRequest(
     idJednotky: '303',
     idPokl: '/5604/MA65',
     poradCis: '00/2224/SO57',
-    datTrzby: (new DateTimeImmutable())->format('Y-m-d\TH:i:s'),
+    datTrzby: (new DateTimeImmutable)->format('Y-m-d\TH:i:s'),
     celkTrzba: '100.00',
     rezim: 0,
     prvniZaslani: true,
@@ -58,8 +62,8 @@ echo "   Sign data: {$request->getSignData()}\n";
 // 3. Generovat PKP/BKP
 echo "\n3. Generuji PKP a BKP...\n";
 
-$pkpGen = new PkpGenerator();
-$bkpGen = new BkpGenerator();
+$pkpGen = new PkpGenerator;
+$bkpGen = new BkpGenerator;
 
 $pkp = $pkpGen->generate($request, $certManager);
 $bkp = $bkpGen->generate($pkp);
@@ -70,15 +74,15 @@ echo "   BKP: {$bkp}\n";
 // 4. Sestavit a podepsat SOAP
 echo "\n4. Sestavuji a podepisuji SOAP obalku...\n";
 
-$xmlBuilder = new XmlBuilder();
+$xmlBuilder = new XmlBuilder;
 $unsignedEnvelope = $xmlBuilder->buildSoapEnvelope($request);
 
-echo "   Nepodepsana obalka: ".strlen($unsignedEnvelope)." bytu\n";
+echo '   Nepodepsana obalka: '.strlen($unsignedEnvelope)." bytu\n";
 
-$signer = new XmlSigner();
+$signer = new XmlSigner;
 $signedEnvelope = $signer->signSoapEnvelope($unsignedEnvelope, $certManager);
 
-echo "   Podepsana obalka: ".strlen($signedEnvelope)." bytu\n";
+echo '   Podepsana obalka: '.strlen($signedEnvelope)." bytu\n";
 
 // Ulozit pro debug
 file_put_contents(__DIR__.'/tests/fixtures/last_request.xml', $signedEnvelope);
@@ -88,7 +92,7 @@ echo "   Ulozeno do tests/fixtures/last_request.xml\n";
 echo "\n5. Odesilam na Playground...\n";
 echo "   Endpoint: {$endpoint}\n";
 
-$client = new \GuzzleHttp\Client([
+$client = new Client([
     'timeout' => 30.0,
     'verify' => true,
 ]);
@@ -108,33 +112,33 @@ try {
     $body = (string) $response->getBody();
 
     echo "   HTTP {$statusCode} ({$elapsed}ms)\n";
-    echo "   Odpoved (".strlen($body)." bytu):\n";
+    echo '   Odpoved ('.strlen($body)." bytu):\n";
 
     // Ulozit odpoved
     file_put_contents(__DIR__.'/tests/fixtures/last_response.xml', $body);
 
     // Parsovat odpoved
-    $soapResponse = \Pomocnik\Eet\Soap\SoapResponse::fromXml($body);
+    $soapResponse = SoapResponse::fromXml($body);
 
     if ($soapResponse->success) {
         echo "\n   *** USPECH! ***\n";
-        echo "   FIK: {$soapResponse->fikCode}\n";
+        echo "   POK: {$soapResponse->pokCode}\n";
 
-        if ($soapResponse->testFikCode) {
-            echo "   Test FIK: {$soapResponse->testFikCode}\n";
+        if ($soapResponse->testPok) {
+            echo "   Test: {$soapResponse->testPok}\n";
         }
     } else {
         echo "\n   *** CHYBA z EET ***\n";
         echo "   Kod chyby: {$soapResponse->errorCode}\n";
         echo "   Zprava: {$soapResponse->errorMessage}\n";
     }
-} catch (\GuzzleHttp\Exception\ConnectException $e) {
+} catch (ConnectException $e) {
     echo "   CHYBA pripojeni: {$e->getMessage()}\n";
-} catch (\GuzzleHttp\Exception\RequestException $e) {
+} catch (RequestException $e) {
     echo "   CHYBA požadavku: {$e->getMessage()}\n";
     if ($e->hasResponse()) {
         echo "   HTTP: {$e->getResponse()->getStatusCode()}\n";
-        echo "   Body: ".(string) $e->getResponse()->getBody()."\n";
+        echo '   Body: '.(string) $e->getResponse()->getBody()."\n";
     }
 } catch (Exception $e) {
     echo "   VYJIMKA: {$e->getMessage()}\n";

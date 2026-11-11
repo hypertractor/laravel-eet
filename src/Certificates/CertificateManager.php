@@ -2,12 +2,15 @@
 
 namespace Pomocnik\Eet\Certificates;
 
+use Illuminate\Support\Carbon;
 use Pomocnik\Eet\Exceptions\CertificateException;
 
 class CertificateManager
 {
     private ?string $parsedCert = null;
+
     private ?string $certificatePem = null;
+
     private ?string $privateKeyPem = null;
 
     public function __construct(
@@ -172,11 +175,11 @@ class CertificateManager
         return (string) $value;
     }
 
-    private function extractDate(\OpenSSLCertificate $cert, string $field): \Illuminate\Support\Carbon
+    private function extractDate(\OpenSSLCertificate $cert, string $field): Carbon
     {
         $info = openssl_x509_parse($cert);
 
-        return \Illuminate\Support\Carbon::createFromTimestamp($info[$field] ?? 0);
+        return Carbon::createFromTimestamp($info[$field] ?? 0);
     }
 
     /**

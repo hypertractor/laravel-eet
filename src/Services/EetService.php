@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Services;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Pomocnik\Eet\Certificates\CertificateManager;
 use Pomocnik\Eet\Crypto\BkpGenerator;
 use Pomocnik\Eet\Crypto\PkpGenerator;
@@ -12,6 +15,7 @@ use Pomocnik\Eet\Events\EetSubmissionFailed;
 use Pomocnik\Eet\Events\EetSubmissionSucceeded;
 use Pomocnik\Eet\Exceptions\EetException;
 use Pomocnik\Eet\Soap\EetSoapClient;
+use Pomocnik\Eet\Soap\ResponseVerifier;
 
 class EetService
 {
@@ -20,18 +24,36 @@ class EetService
         protected EetSoapClient $soapClient,
         protected PkpGenerator $pkpGenerator,
         protected BkpGenerator $bkpGenerator,
+        protected ResponseVerifier $responseVerifier = new ResponseVerifier,
     ) {}
 
-    /**
-     * Odesle trzbu do EET.
-     */
     public function submit(EetRequest $request): EetResult
     {
-        // Vygenerovat PKP a BKP
+        if ($this->isEetOffEnabled()) {
+            return EetResult::failure(
+                errorCode: -3,
+                errorMessage: 'EET OFF mode enabled, submission skipped (§ 11 ZoET)',
+                uuidZpravy: $request->uuidZpravy,
+            );
+        }
+
+        try {
+            $request->validate();
+        } catch (EetException $e) {
+            return EetResult::failure(
+                errorCode: -2,
+                errorMessage: $e->getMessage(),
+                uuidZpravy: $request->uuidZpravy,
+            );
+        }
+
+        if ($request->uuidZpravy === null) {
+            $request = $request->withUuid((string) Str::uuid());
+        }
+
         $pkp = $this->pkpGenerator->generate($request, $this->certificates);
         $bkp = $this->bkpGenerator->generate($pkp);
 
-        // Odeslat na EET endpoint
         $endpoint = $this->getEndpoint();
 
         try {
@@ -49,14 +71,34 @@ class EetService
             );
         }
 
-        // Zpracovat odpoved
+        if ($response->success && (bool) config('eet.verify_response', true)) {
+            try {
+                $this->responseVerifier->verify($response, $request);
+            } catch (EetException $e) {
+                $result = EetResult::failure(
+                    errorCode: -4,
+                    errorMessage: $e->getMessage(),
+                    uuidZpravy: $request->uuidZpravy,
+                    rawResponse: $response->rawXml,
+                    warnings: array_merge($request->warnings(), $response->warnings),
+                    transactionId: $response->transactionId,
+                );
+
+                event(new EetSubmissionFailed($result));
+
+                return $result;
+            }
+        }
+
         if ($response->success) {
             $result = EetResult::success(
-                fikCode: $response->fikCode,
-                testFikCode: $response->testFikCode,
+                pokCode: $response->pokCode,
+                testPok: $response->testPok,
                 bkpCode: $bkp,
                 pkpCode: $pkp,
                 uuidZpravy: $request->uuidZpravy,
+                warnings: array_merge($request->warnings(), $response->warnings),
+                transactionId: $response->transactionId,
             );
 
             event(new EetSubmissionSucceeded($result));
@@ -69,6 +111,8 @@ class EetService
             errorMessage: $response->errorMessage,
             uuidZpravy: $request->uuidZpravy,
             rawResponse: $response->rawXml,
+            warnings: array_merge($request->warnings(), $response->warnings),
+            transactionId: $response->transactionId,
         );
 
         event(new EetSubmissionFailed($result));
@@ -76,9 +120,34 @@ class EetService
         return $result;
     }
 
-    /**
-     * Vrati endpoint URL podle aktualniho modu.
-     */
+    public function submitWithRetry(EetRequest $request): EetResult
+    {
+        $attempts = max(1, (int) config('eet.retries.max_attempts', 3));
+        $delayMs = max(0, (int) config('eet.retries.delay_ms', 2000));
+
+        $result = $this->submit($request);
+
+        for ($attempt = 1; $attempt < $attempts; $attempt++) {
+            if ($result->success || ! $this->isRetryable($result)) {
+                break;
+            }
+
+            if ($delayMs > 0) {
+                usleep($delayMs * 1000);
+            }
+
+            $request = $request->asRepeatedSubmission();
+            $result = $this->submit($request);
+        }
+
+        return $result;
+    }
+
+    public function isEetOffEnabled(): bool
+    {
+        return (bool) config('eet.eet_off.enabled', false);
+    }
+
     public function getEndpoint(): string
     {
         return config('eet.test_mode')
@@ -86,9 +155,6 @@ class EetService
             : config('eet.endpoint_production');
     }
 
-    /**
-     * Vytvori EetRequest z receipt dat.
-     */
     public function createRequestFromReceipt(array $receiptData): EetRequest
     {
         return EetRequest::fromReceipt(
@@ -96,5 +162,10 @@ class EetService
             unitId: config('eet.unit_id', '1'),
             terminalId: config('eet.terminal_id', '1'),
         );
+    }
+
+    private function isRetryable(EetResult $result): bool
+    {
+        return in_array($result->errorCode, [-1, -4], true);
     }
 }

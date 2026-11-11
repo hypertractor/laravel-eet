@@ -1,16 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Pomocnik\Eet\Exceptions\EetException;
 
 class EetSubmission extends Model
 {
-    protected $connection = 'tenant';
-
     protected $fillable = [
         'receipt_id',
         'uuid_zpravy',
+        'pok_code',
         'fik_code',
         'bkp_code',
         'pkp_code',
@@ -29,10 +31,21 @@ class EetSubmission extends Model
         'submitted_at' => 'datetime',
     ];
 
-    // ─── Relationships ──────────────────────────────────────────────
+    public function getConnectionName()
+    {
+        return config('eet.db_connection', 'tenant');
+    }
 
     public function receipt()
     {
-        return $this->belongsTo(\App\Models\App\Receipt::class);
+        $receiptModel = (string) config('eet.models.receipt', '');
+
+        if ($receiptModel === '') {
+            throw new EetException(
+                'Receipt model not configured. Set EET_RECEIPT_MODEL in your .env file.'
+            );
+        }
+
+        return $this->belongsTo($receiptModel, 'receipt_id');
     }
 }

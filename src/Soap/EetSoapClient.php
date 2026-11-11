@@ -5,11 +5,14 @@ namespace Pomocnik\Eet\Soap;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Pomocnik\Eet\Certificates\CertificateManager;
+use Pomocnik\Eet\DTOs\EetRequest;
 use Pomocnik\Eet\Exceptions\SoapException;
 use Pomocnik\Eet\Xml\XmlBuilder;
 
 class EetSoapClient
 {
+    private const MAX_MESSAGE_BYTES = 12_000;
+
     private Client $httpClient;
 
     public function __construct(
@@ -22,10 +25,15 @@ class EetSoapClient
     /**
      * Odesle datovou zpravu evidovane trzby na EET endpoint.
      */
-    public function sendRequest(\Pomocnik\Eet\DTOs\EetRequest $request, string $endpoint): SoapResponse
+    public function sendRequest(EetRequest $request, string $endpoint): SoapResponse
     {
-        // Sestavit a podepsat SOAP obalku
         $signedEnvelope = $this->xmlBuilder->buildSignedSoapEnvelope($request, $this->certManager);
+
+        if (strlen($signedEnvelope) > self::MAX_MESSAGE_BYTES) {
+            throw new SoapException(
+                'SOAP message exceeds the 12 kB limit required by the EET specification',
+            );
+        }
 
         try {
             $response = $this->httpClient->post($endpoint, [
@@ -37,8 +45,9 @@ class EetSoapClient
             ]);
 
             $responseBody = (string) $response->getBody();
+            $transactionId = $response->getHeaderLine('X-Global-Transaction-Id');
 
-            return SoapResponse::fromXml($responseBody);
+            return SoapResponse::fromXml($responseBody, $transactionId !== '' ? $transactionId : null);
         } catch (GuzzleException $e) {
             throw new SoapException(
                 "SOAP communication failed: {$e->getMessage()}",

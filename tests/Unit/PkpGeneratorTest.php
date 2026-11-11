@@ -10,6 +10,7 @@ use Pomocnik\Eet\DTOs\EetRequest;
 class PkpGeneratorTest extends TestCase
 {
     private PkpGenerator $generator;
+
     private CertificateManager $certManager;
 
     protected function setUp(): void
@@ -23,7 +24,7 @@ class PkpGeneratorTest extends TestCase
         }
 
         $this->certManager = new CertificateManager($certPath, 'aaaa1111');
-        $this->generator = new PkpGenerator();
+        $this->generator = new PkpGenerator;
     }
 
     private function createTestRequest(): EetRequest

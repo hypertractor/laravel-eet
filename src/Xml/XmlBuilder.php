@@ -4,11 +4,14 @@ namespace Pomocnik\Eet\Xml;
 
 use DOMDocument;
 use Illuminate\Support\Str;
+use Pomocnik\Eet\Certificates\CertificateManager;
+use Pomocnik\Eet\Crypto\XmlSigner;
 use Pomocnik\Eet\DTOs\EetRequest;
 
 class XmlBuilder
 {
     private const NAMESPACE_V4 = 'http://fs.gov.cz/eet/schema/v4';
+
     private const SOAP_NAMESPACE = 'http://schemas.xmlsoap.org/soap/envelope/';
 
     /**
@@ -87,7 +90,7 @@ class XmlBuilder
         $body = $doc->createElementNS(self::SOAP_NAMESPACE, 'soapenv:Body');
 
         // Import Trzba XML do Body
-        $trzbaDoc = new DOMDocument();
+        $trzbaDoc = new DOMDocument;
         $trzbaDoc->loadXML($trzbaXml);
         $importedTrzba = $doc->importNode($trzbaDoc->documentElement, true);
 
@@ -106,11 +109,11 @@ class XmlBuilder
     /**
      * Sestavi kompletni SOAP Envelope s podepisem.
      */
-    public function buildSignedSoapEnvelope(EetRequest $request, \Pomocnik\Eet\Certificates\CertificateManager $certManager): string
+    public function buildSignedSoapEnvelope(EetRequest $request, CertificateManager $certManager): string
     {
         $unsignedEnvelope = $this->buildSoapEnvelope($request);
 
-        $signer = new \Pomocnik\Eet\Crypto\XmlSigner();
+        $signer = new XmlSigner;
 
         return $signer->signSoapEnvelope($unsignedEnvelope, $certManager);
     }

@@ -2,6 +2,4 @@
 
 namespace Pomocnik\Eet\Exceptions;
 
-class SoapException extends EetException
-{
-}
+class SoapException extends EetException {}

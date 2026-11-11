@@ -7,14 +7,20 @@ use Pomocnik\Eet\Certificates\CertificateManager;
 use Pomocnik\Eet\Crypto\BkpGenerator;
 use Pomocnik\Eet\Crypto\PkpGenerator;
 use Pomocnik\Eet\DTOs\EetRequest;
+use Pomocnik\Eet\EetClientServiceProvider;
+use Pomocnik\Eet\Exceptions\EetException;
 use Pomocnik\Eet\Services\EetService;
 use Pomocnik\Eet\Soap\EetSoapClient;
+use Pomocnik\Eet\Soap\SoapResponse;
 
 class EetServiceTest extends TestCase
 {
     private CertificateManager $certManager;
+
     private EetSoapClient $soapClient;
+
     private PkpGenerator $pkpGenerator;
+
     private BkpGenerator $bkpGenerator;
 
     protected function setUp(): void
@@ -29,8 +35,8 @@ class EetServiceTest extends TestCase
 
         $this->certManager = new CertificateManager($certPath, 'aaaa1111');
         $this->soapClient = $this->createMock(EetSoapClient::class);
-        $this->pkpGenerator = new PkpGenerator();
-        $this->bkpGenerator = new BkpGenerator();
+        $this->pkpGenerator = new PkpGenerator;
+        $this->bkpGenerator = new BkpGenerator;
 
         config(['eet.test_mode' => true]);
         config(['eet.endpoint_playground' => 'https://pg.trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4']);
@@ -41,7 +47,7 @@ class EetServiceTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [\Pomocnik\Eet\EetClientServiceProvider::class];
+        return [EetClientServiceProvider::class];
     }
 
     private function createService(?EetSoapClient $soapClient = null): EetService
@@ -69,10 +75,10 @@ class EetServiceTest extends TestCase
 
     public function test_submit_success(): void
     {
-        $response = new \Pomocnik\Eet\Soap\SoapResponse(
+        $response = new SoapResponse(
             success: true,
-            fikCode: 'b3a616d6-4f46-464f-b3d2-08e67e3be44e-01',
-            testFikCode: 'b3a616d6-4f46-464f-b3d2-08e67e3be44e-01',
+            pokCode: 'b3a616d6-4f46-464f-b3d2-08e67e3be44e-01',
+            testPok: 'true',
         );
 
         $this->soapClient
@@ -84,14 +90,15 @@ class EetServiceTest extends TestCase
         $result = $service->submit($this->makeTestRequest());
 
         $this->assertTrue($result->success);
-        $this->assertSame('b3a616d6-4f46-464f-b3d2-08e67e3be44e-01', $result->fikCode);
+        $this->assertSame('b3a616d6-4f46-464f-b3d2-08e67e3be44e-01', $result->pokCode);
+        $this->assertSame($result->pokCode, $result->fikCode);
         $this->assertNotNull($result->pkpCode);
         $this->assertNotNull($result->bkpCode);
     }
 
     public function test_submit_failure(): void
     {
-        $response = new \Pomocnik\Eet\Soap\SoapResponse(
+        $response = new SoapResponse(
             success: false,
             errorCode: 3,
             errorMessage: 'Neplatna hodnota',
@@ -115,7 +122,7 @@ class EetServiceTest extends TestCase
         $this->soapClient
             ->expects($this->once())
             ->method('sendRequest')
-            ->willThrowException(new \Pomocnik\Eet\Exceptions\EetException('Connection timeout'));
+            ->willThrowException(new EetException('Connection timeout'));
 
         $service = $this->createService();
         $result = $service->submit($this->makeTestRequest());
@@ -127,9 +134,9 @@ class EetServiceTest extends TestCase
 
     public function test_submit_success_includes_bkp_and_pkp(): void
     {
-        $response = new \Pomocnik\Eet\Soap\SoapResponse(
+        $response = new SoapResponse(
             success: true,
-            fikCode: 'fik-code-123',
+            pokCode: 'b3a616d6-4f46-464f-b3d2-08e67e3be44e-01',
         );
 
         $this->soapClient
@@ -146,7 +153,7 @@ class EetServiceTest extends TestCase
 
     public function test_submit_preserves_uuid(): void
     {
-        $response = new \Pomocnik\Eet\Soap\SoapResponse(success: true, fikCode: 'fik');
+        $response = new SoapResponse(success: true, pokCode: 'b3a616d6-4f46-464f-b3d2-08e67e3be44e-01');
 
         $this->soapClient->method('sendRequest')->willReturn($response);
 

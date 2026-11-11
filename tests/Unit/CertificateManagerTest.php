@@ -10,6 +10,7 @@ use Pomocnik\Eet\Exceptions\CertificateException;
 class CertificateManagerTest extends TestCase
 {
     private static string $certPath = __DIR__.'/../../../../docs/CA_EET-Playground-CZ00000019.p12';
+
     private static string $certPassword = 'aaaa1111';
 
     private function createManager(): CertificateManager

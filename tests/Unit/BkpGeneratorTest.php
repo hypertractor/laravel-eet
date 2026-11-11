@@ -13,7 +13,7 @@ class BkpGeneratorTest extends TestCase
     {
         parent::setUp();
 
-        $this->generator = new BkpGenerator();
+        $this->generator = new BkpGenerator;
     }
 
     public function test_generate_returns_formatted_bkp(): void

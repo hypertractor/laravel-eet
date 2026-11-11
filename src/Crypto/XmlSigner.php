@@ -10,15 +10,20 @@ use Pomocnik\Eet\Exceptions\EetException;
 class XmlSigner
 {
     private const SOAP_NS = 'http://schemas.xmlsoap.org/soap/envelope/';
+
     private const WSSE_NS = 'http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd';
+
     private const WSU_NS = 'http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd';
+
     private const DS_NS = 'http://www.w3.org/2000/09/xmldsig#';
+
     private const EC_NS = 'http://www.w3.org/2001/10/xml-exc-c14n#';
+
     private const NAMESPACE_V4 = 'http://fs.gov.cz/eet/schema/v4';
 
     public function signSoapEnvelope(string $soapXml, CertificateManager $certManager): string
     {
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
         $doc->preserveWhiteSpace = true;
         $doc->formatOutput = false;
 

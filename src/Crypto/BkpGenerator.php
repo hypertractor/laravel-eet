@@ -1,7 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Crypto;
 
+/**
+ * @deprecated EET 2.0 v4.1 BKP neeviduje (§ 12 ZoET: potvrzuje se POK).
+ * Trida ponechana pouze pro zpetnou kompatibilitu lokalniho auditu;
+ * hodnota se neodesila FS a FS ji neoveruje. Bude odstranena v major verzi.
+ */
 class BkpGenerator
 {
     /**

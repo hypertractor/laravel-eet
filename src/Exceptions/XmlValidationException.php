@@ -2,6 +2,4 @@
 
 namespace Pomocnik\Eet\Exceptions;
 
-class XmlValidationException extends EetException
-{
-}
+class XmlValidationException extends EetException {}

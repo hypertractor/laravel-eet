@@ -7,14 +7,16 @@ use DOMXPath;
 use PHPUnit\Framework\TestCase;
 use Pomocnik\Eet\Certificates\CertificateManager;
 use Pomocnik\Eet\Crypto\XmlSigner;
+use Pomocnik\Eet\DTOs\EetRequest;
 use Pomocnik\Eet\Exceptions\EetException;
 use Pomocnik\Eet\Xml\XmlBuilder;
-use Pomocnik\Eet\DTOs\EetRequest;
 
 class XmlSignerTest extends TestCase
 {
     private XmlSigner $signer;
+
     private CertificateManager $certManager;
+
     private XmlBuilder $xmlBuilder;
 
     protected function setUp(): void
@@ -28,8 +30,8 @@ class XmlSignerTest extends TestCase
         }
 
         $this->certManager = new CertificateManager($certPath, 'aaaa1111');
-        $this->signer = new XmlSigner();
-        $this->xmlBuilder = new XmlBuilder();
+        $this->signer = new XmlSigner;
+        $this->xmlBuilder = new XmlBuilder;
     }
 
     private function createTestRequest(): EetRequest
@@ -56,7 +58,7 @@ class XmlSignerTest extends TestCase
     {
         $signed = $this->createSignedEnvelope();
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
         $this->assertTrue($doc->loadXML($signed), 'Signed XML must be parseable');
     }
 
@@ -138,7 +140,7 @@ class XmlSignerTest extends TestCase
     {
         $signed = $this->createSignedEnvelope();
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
         $doc->loadXML($signed);
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('ds', 'http://www.w3.org/2000/09/xmldsig#');
@@ -152,7 +154,7 @@ class XmlSignerTest extends TestCase
     {
         $signed = $this->createSignedEnvelope();
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
         $doc->loadXML($signed);
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('ds', 'http://www.w3.org/2000/09/xmldsig#');
@@ -220,7 +222,7 @@ class XmlSignerTest extends TestCase
     {
         $signed = $this->createSignedEnvelope();
 
-        $doc = new DOMDocument();
+        $doc = new DOMDocument;
         $doc->loadXML($signed);
         $xpath = new DOMXPath($doc);
         $xpath->registerNamespace('ds', 'http://www.w3.org/2000/09/xmldsig#');

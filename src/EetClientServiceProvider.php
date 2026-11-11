@@ -4,9 +4,13 @@ namespace Pomocnik\Eet;
 
 use Illuminate\Support\ServiceProvider;
 use Pomocnik\Eet\Certificates\CertificateManager;
+use Pomocnik\Eet\Certificates\JwtRenewalClient;
 use Pomocnik\Eet\Crypto\BkpGenerator;
 use Pomocnik\Eet\Crypto\PkpGenerator;
+use Pomocnik\Eet\Exceptions\CertificateException;
+use Pomocnik\Eet\Services\EetService;
 use Pomocnik\Eet\Soap\EetSoapClient;
+use Pomocnik\Eet\Soap\ResponseVerifier;
 use Pomocnik\Eet\Xml\XmlBuilder;
 
 class EetClientServiceProvider extends ServiceProvider
@@ -48,12 +52,13 @@ class EetClientServiceProvider extends ServiceProvider
 
             if (! $path || ! $password) {
                 // Vratit fallback pro testovani bez certifikatu
-                return new class ($app) {
+                return new class($app)
+                {
                     public function __construct(private $app) {}
 
                     public function __call(string $method, array $args)
                     {
-                        throw new \Pomocnik\Eet\Exceptions\CertificateException(
+                        throw new CertificateException(
                             'EET certificate not configured. Set EET_CERTIFICATE_PATH and EET_CERTIFICATE_PASSWORD in your .env file.'
                         );
                     }
@@ -76,12 +81,21 @@ class EetClientServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(\Pomocnik\Eet\Services\EetService::class, function ($app) {
-            return new \Pomocnik\Eet\Services\EetService(
+        $this->app->singleton(ResponseVerifier::class);
+
+        $this->app->singleton(JwtRenewalClient::class, function ($app) {
+            return JwtRenewalClient::fromConfig(
+                $app->make(CertificateManager::class),
+            );
+        });
+
+        $this->app->singleton(EetService::class, function ($app) {
+            return new EetService(
                 $app->make(CertificateManager::class),
                 $app->make(EetSoapClient::class),
                 $app->make(PkpGenerator::class),
                 $app->make(BkpGenerator::class),
+                $app->make(ResponseVerifier::class),
             );
         });
     }

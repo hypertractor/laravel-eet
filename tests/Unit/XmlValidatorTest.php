@@ -4,6 +4,7 @@ namespace Pomocnik\Eet\Tests\Unit;
 
 use Orchestra\Testbench\TestCase;
 use Pomocnik\Eet\DTOs\EetRequest;
+use Pomocnik\Eet\EetClientServiceProvider;
 use Pomocnik\Eet\Exceptions\XmlValidationException;
 use Pomocnik\Eet\Xml\XmlBuilder;
 use Pomocnik\Eet\Xml\XmlValidator;
@@ -11,19 +12,20 @@ use Pomocnik\Eet\Xml\XmlValidator;
 class XmlValidatorTest extends TestCase
 {
     private XmlValidator $validator;
+
     private XmlBuilder $builder;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->validator = new XmlValidator();
-        $this->builder = new XmlBuilder();
+        $this->validator = new XmlValidator;
+        $this->builder = new XmlBuilder;
     }
 
     protected function getPackageProviders($app): array
     {
-        return [\Pomocnik\Eet\EetClientServiceProvider::class];
+        return [EetClientServiceProvider::class];
     }
 
     public function test_validate_trzba_valid_xml(): void
@@ -57,7 +59,7 @@ class XmlValidatorTest extends TestCase
     {
         config(['eet.xsd_path' => '/nonexistent/path.xsd']);
 
-        $validator = new XmlValidator();
+        $validator = new XmlValidator;
 
         $this->assertTrue($validator->validateTrzba('<any>xml</any>'));
     }
@@ -66,7 +68,7 @@ class XmlValidatorTest extends TestCase
     {
         config(['eet.xsd_path' => '/nonexistent/path.xsd']);
 
-        $validator = new XmlValidator();
+        $validator = new XmlValidator;
 
         $this->assertTrue($validator->validateOdpoved('<any>xml</any>'));
     }
