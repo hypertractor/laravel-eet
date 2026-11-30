@@ -23,7 +23,7 @@ use Pomocnik\Eet\Xml\XmlBuilder;
 echo "=== EET 2.0 Playground Test (standalone) ===\n\n";
 
 // 1. Nacist certifikat
-$certPath = __DIR__.'/../../docs/CA_EET-Playground-CZ00000019.p12';
+$certPath = __DIR__.'/certs/CA_EET-Playground-CZ00000019.p12';
 $certPass = 'aaaa1111';
 $endpoint = 'https://pg.trzbyeet.gov.cz/eet/services/EETServiceSOAP/v4';
 

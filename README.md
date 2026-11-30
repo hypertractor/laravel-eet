@@ -15,19 +15,21 @@ Laravel package for Czech Electronic Sales Registration (EET 2.0) — SOAP signi
 composer require hypertractor/laravel-eet
 ```
 
-Publish the config and bundleed playground certificates:
+Publish the config and bundled playground certificates:
 
 ```bash
 php artisan vendor:publish --tag=eet-config
 php artisan vendor:publish --tag=eet-certs
 ```
 
-Run the migrations to add EET fields to your `receipts` table and create the `eet_submissions` audit table:
+Optionally publish the bundled migrations that add EET columns to a `receipts` table and create the `eet_submissions` audit table. They are examples — adjust the table name and columns to your own schema:
 
 ```bash
 php artisan vendor:publish --tag=eet-migrations
 php artisan migrate
 ```
+
+The package does not persist anything automatically; the audit model is meant to be extended by your application (or replaced entirely).
 
 ## Configuration
 
@@ -67,10 +69,11 @@ Full config reference (`config/eet.php`):
 | `timeouts.soap` | `EET_SOAP_TIMEOUT` | `30.0` |
 | `retries.max_attempts` | `EET_RETRY_MAX_ATTEMPTS` | `3` |
 | `validate_xml` | `EET_VALIDATE_XML` | `true` |
+| `xsd_path` | `EET_XSD_PATH` | bundled `EETXMLSchema.xsd` |
 | `verify_response` | `EET_VERIFY_RESPONSE` | `true` |
 | `eet_off.enabled` | `EET_OFF_ENABLED` | `false` (§ 11 ZoET) |
 | `offline.max_age_hours` | `EET_OFFLINE_MAX_AGE_HOURS` | `48` (§ 20 ZoET) |
-| `models.receipt` | `EET_RECEIPT_MODEL` | _(required for `EetSubmission::receipt()`)_ |
+| `models.receipt` | `EET_RECEIPT_MODEL` | _(for `EetSubmission::receipt()`)_ |
 | `db_connection` | `EET_DB_CONNECTION` | `tenant` |
 
 ## Quick Start
@@ -188,7 +191,23 @@ class Receipt extends Model
 }
 ```
 
-### Columns added to `receipts` table
+### Required columns
+
+The bundled `add_eet_fields_to_receipts_table` migration is an example for a table named `receipts`. If your table has a different name, adjust it (or add the columns manually):
+
+```php
+Schema::table('receipts', function (Blueprint $table) {
+    $table->string('pok_code', 64)->nullable();
+    $table->string('fik_code', 64)->nullable();
+    $table->string('bkp_code', 64)->nullable();
+    $table->text('pkp_code')->nullable();
+    $table->enum('eet_status', ['pending', 'sent', 'failed', 'cancelled'])->default('pending');
+    $table->timestamp('eet_submitted_at')->nullable();
+    $table->boolean('eet_first_send')->default(true);
+    $table->boolean('eet_test_mode')->default(true);
+    $table->char('eet_uuid', 36)->nullable();
+});
+```
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -228,7 +247,7 @@ Receipt::eetMandatory()->get(); // receipts where paymentType->eet_mandatory = t
 
 ## EetSubmission Model & Audit Trail
 
-Every submission is logged in the `eet_submissions` table with full request/response XML. The `EetSubmission` model provides a `receipt()` relationship.
+The package provides an `EetSubmission` Eloquent model and an optional `eet_submissions` migration, but it does **not** create audit records automatically. The model is meant to be used (or extended) by your application, for example from the same listener or service that handles the submission result.
 
 ```php
 use Pomocnik\Eet\Models\EetSubmission;
@@ -243,7 +262,7 @@ $submissions->first()->pok_code;
 $submissions->first()->error_code;
 ```
 
-Set `EET_RECEIPT_MODEL=App\Models\Receipt` (or your tenant model) to enable the `receipt()` relation, and `EET_DB_CONNECTION` for the connection (default `tenant`).
+Set `EET_RECEIPT_MODEL=App\Models\Receipt` (or your tenant model) to enable the base model's `receipt()` relation, and `EET_DB_CONNECTION` for the connection (default `tenant`).
 
 ## Events
 
@@ -314,7 +333,7 @@ Payers in the 1st flat-tax band (annual income up to CZK 1M) may opt out of regi
 
 ## XML Validation
 
-The package bundles the official EET XSD schema and can validate both request and response XML before/after submission:
+The package bundles the official EET XSD schema and can validate both request and response XML before/after submission. A custom schema can be supplied via `EET_XSD_PATH`. If the schema file does not exist, `XmlValidationException` is thrown — validation is never silently skipped. The return value of `DOMDocument::schemaValidate()` is checked, so schema violations throw as well.
 
 ```php
 use Pomocnik\Eet\Xml\XmlValidator;
@@ -325,7 +344,7 @@ $trzbaXml = app(XmlBuilder::class)->buildTrzbaXml($request);
 $validator->validateTrzba($trzbaXml); // true or throws XmlValidationException
 ```
 
-Disable validation in config if needed:
+Validation can only be skipped explicitly:
 
 ```env
 EET_VALIDATE_XML=false
@@ -393,7 +412,7 @@ Only contact payments are registered (cash, card, QR on site); bank transfers an
 
 ## Testing
 
-The package includes 145 tests (PHPUnit 11 + Orchestra Testbench):
+The package includes 149 tests (PHPUnit 11 + Orchestra Testbench):
 
 ```bash
 cd packages/eet-client

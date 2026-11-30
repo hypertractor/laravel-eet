@@ -9,7 +9,7 @@ use Pomocnik\Eet\Exceptions\CertificateException;
 
 class CertificateManagerTest extends TestCase
 {
-    private static string $certPath = __DIR__.'/../../../../docs/CA_EET-Playground-CZ00000019.p12';
+    private static string $certPath = __DIR__.'/../../certs/CA_EET-Playground-CZ00000019.p12';
 
     private static string $certPassword = 'aaaa1111';
 
@@ -66,6 +66,20 @@ class CertificateManagerTest extends TestCase
         $der = $manager->getCertificateDer();
 
         $this->assertNotEmpty($der);
+        $this->assertStringStartsWith("\x30", $der);
+        $this->assertStringNotContainsString('BEGIN CERTIFICATE', $der);
+
+        $pem = "-----BEGIN CERTIFICATE-----\n"
+            .chunk_split(base64_encode($der), 64, "\n")
+            ."-----END CERTIFICATE-----\n";
+
+        $certificate = openssl_x509_read($pem);
+
+        $this->assertNotFalse($certificate);
+        $this->assertSame(
+            openssl_x509_fingerprint($manager->getOpenSslCertificate(), 'sha256'),
+            openssl_x509_fingerprint($certificate, 'sha256'),
+        );
     }
 
     public function test_get_binary_security_token(): void
@@ -116,6 +130,11 @@ class CertificateManagerTest extends TestCase
 
         $this->assertNotEmpty($thumbprint);
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]+$/', $thumbprint);
+        $this->assertSame(43, strlen($thumbprint));
+        $this->assertSame(
+            rtrim(strtr(base64_encode(hash('sha256', $manager->getCertificateDer(), true)), '+/', '-_'), '='),
+            $thumbprint,
+        );
     }
 
     public function test_certificate_pem_is_deterministic(): void
