@@ -45,16 +45,19 @@ class CertificateManager
      */
     public function getCertificateDer(): string
     {
-        $temp = tmpfile();
-        $tempPath = stream_get_meta_data($temp)['uri'];
-        openssl_x509_export($this->parsedCertificate(), $tempContent, false);
-        fclose($temp);
+        $base64 = preg_replace(
+            '/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s+/',
+            '',
+            $this->certificatePem,
+        );
 
-        $temp2 = tmpfile();
-        $tempPath2 = stream_get_meta_data($temp2)['uri'];
-        file_put_contents($tempPath2, $tempContent);
+        $der = base64_decode((string) $base64, true);
 
-        return $tempContent;
+        if ($der === false || $der === '') {
+            throw new CertificateException('Failed to decode certificate to DER');
+        }
+
+        return $der;
     }
 
     /**
@@ -62,8 +65,7 @@ class CertificateManager
      */
     public function getCertificateThumbprintS256(): string
     {
-        $der = $this->getCertificateAsDer();
-        $hash = hash('sha256', $der, true);
+        $hash = hash('sha256', $this->getCertificateDer(), true);
 
         return rtrim(strtr(base64_encode($hash), '+/', '-_'), '=');
     }
@@ -180,18 +182,5 @@ class CertificateManager
         $info = openssl_x509_parse($cert);
 
         return Carbon::createFromTimestamp($info[$field] ?? 0);
-    }
-
-    /**
-     * Export certifikatu do DER formatu (binarni, bez PEM hlavicky).
-     */
-    private function getCertificateAsDer(): string
-    {
-        $pem = $this->certificatePem;
-
-        // Odstran PEM hlavicku a paticku
-        $pem = str_replace(['-----BEGIN CERTIFICATE-----', '-----END CERTIFICATE-----', "\n", "\r"], '', $pem);
-
-        return base64_decode($pem, true);
     }
 }

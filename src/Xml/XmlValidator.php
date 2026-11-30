@@ -1,57 +1,70 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pomocnik\Eet\Xml;
 
 use DOMDocument;
+use LibXMLError;
 use Pomocnik\Eet\Exceptions\XmlValidationException;
 
 class XmlValidator
 {
     private const XSD_PATH = __DIR__.'/../../resources/schema/EETXMLSchema.xsd';
 
-    /**
-     * Validuje Trzba XML proti XSD schematu.
-     */
     public function validateTrzba(string $xml): bool
     {
-        $xsdPath = config('eet.xsd_path', self::XSD_PATH);
+        return $this->validate($xml, 'Invalid request XML');
+    }
 
-        if (! file_exists($xsdPath)) {
-            // Pokud XSD neni k dispozici, preskocime validaci
+    public function validateOdpoved(string $xml): bool
+    {
+        return $this->validate($xml, 'Invalid response XML');
+    }
+
+    private function validate(string $xml, string $errorMessage): bool
+    {
+        if (! (bool) config('eet.validate_xml', true)) {
             return true;
         }
 
-        $doc = new DOMDocument;
+        $xsdPath = (string) config('eet.xsd_path', self::XSD_PATH);
 
-        if (! $doc->loadXML($xml)) {
-            throw new XmlValidationException('Invalid XML: cannot parse document');
+        if (! is_file($xsdPath)) {
+            throw new XmlValidationException("XSD schema not found: {$xsdPath}");
         }
 
-        $doc->schemaValidate($xsdPath);
+        $document = new DOMDocument;
+        $previousErrorHandling = libxml_use_internal_errors(true);
+        libxml_clear_errors();
 
-        // schemaValidate vraci true nebo vyhodi warning/error
+        try {
+            if (! $document->loadXML($xml)) {
+                throw new XmlValidationException(
+                    "{$errorMessage}: cannot parse document (".$this->libxmlErrors().')',
+                );
+            }
+
+            if (! $document->schemaValidate($xsdPath)) {
+                throw new XmlValidationException(
+                    "{$errorMessage}: XSD validation failed (".$this->libxmlErrors().')',
+                );
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrorHandling);
+        }
+
         return true;
     }
 
-    /**
-     * Validuje XML odpoved (Odpoved) ze serveru.
-     */
-    public function validateOdpoved(string $xml): bool
+    private function libxmlErrors(): string
     {
-        $xsdPath = config('eet.xsd_path', self::XSD_PATH);
+        $messages = array_map(
+            static fn (LibXMLError $error): string => trim($error->message).' on line '.$error->line,
+            libxml_get_errors(),
+        );
 
-        if (! file_exists($xsdPath)) {
-            return true;
-        }
-
-        $doc = new DOMDocument;
-
-        if (! $doc->loadXML($xml)) {
-            throw new XmlValidationException('Invalid response XML: cannot parse document');
-        }
-
-        $doc->schemaValidate($xsdPath);
-
-        return true;
+        return implode('; ', array_filter($messages)) ?: 'unknown error';
     }
 }

@@ -17,11 +17,7 @@ class PkpGeneratorTest extends TestCase
     {
         parent::setUp();
 
-        $certPath = __DIR__.'/../../../../docs/CA_EET-Playground-CZ00000019.p12';
-
-        if (! file_exists($certPath)) {
-            $this->markTestSkipped('Playground certificate not found');
-        }
+        $certPath = __DIR__.'/../../certs/CA_EET-Playground-CZ00000019.p12';
 
         $this->certManager = new CertificateManager($certPath, 'aaaa1111');
         $this->generator = new PkpGenerator;

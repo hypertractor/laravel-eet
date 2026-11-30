@@ -133,6 +133,12 @@ return [
     'validate_xml' => (bool) env('EET_VALIDATE_XML', true),
 
     /*
+    | Cesta k XSD schema. Pokud soubor neexistuje, XmlValidator vyhodi
+    | XmlValidationException (validace se nikdy tise nepreskoci).
+    */
+    'xsd_path' => env('EET_XSD_PATH', __DIR__.'/../resources/schema/EETXMLSchema.xsd'),
+
+    /*
     |--------------------------------------------------------------------------
     | Response Verification
     |--------------------------------------------------------------------------
